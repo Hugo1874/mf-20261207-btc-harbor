@@ -141,8 +141,12 @@ function decide(line) {
     const stop = c.close * 10000n <= highClose * 9700n
       || positionValue * 10000n <= cost * 9700n;
     const oversized = positionValue * 100n > equity * 50n;
-    const probeExpired = c.t >= firstFill + 16 * STEP && !up && positionValue * 100n < equity * 30n;
-    if (halted || stop || oversized || s.bearish >= 2 || probeExpired) {
+    // Time alone is a soft exit: do not crystallise fees in a neutral small
+    // position unless today's net liquidation covers its full entry cost.
+    // Hard risk exits below still sell at a loss; the next open can also gap.
+    const timedExit = c.t >= firstFill + 16 * STEP && !up
+      && positionValue * 100n < equity * 30n && net(positionValue) >= cost;
+    if (halted || stop || oversized || s.bearish >= 2 || timedExit) {
       // Selling 100% of total equity requests at least the entire single position.
       pending = { side: 'sell', index: held, t: c.t, amount: quantity };
       return { action: 'sell', pct: 100 };
